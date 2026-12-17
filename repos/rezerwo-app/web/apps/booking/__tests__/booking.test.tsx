@@ -33,3 +33,21 @@ describe("booking interactions", () => {
     expect(screen.getByText("Przegląd budżetu")).toBeInTheDocument();
   });
 });
+
+describe("booking hints (REZ-211)", () => {
+  it("shows the plain-language hint when no room is selected", () => {
+    render(<BookingPage />);
+
+    expect(screen.getByText("Wybierz salę z listy. Zobaczysz, kiedy jest wolna.")).toBeInTheDocument();
+    expect(screen.queryByText("Wybierz salę z listy, aby zobaczyć dostępność i zarezerwować termin.")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Wybierz salę" })).toBeInTheDocument();
+  });
+
+  it("shows the new example in the meeting title field after choosing a room", async () => {
+    render(<BookingPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Wybierz Wisła" }));
+
+    expect(await screen.findByLabelText("Tytuł spotkania")).toHaveAttribute("placeholder", "Np. Spotkanie zespołu");
+    expect(screen.queryByText("Wybierz salę z listy. Zobaczysz, kiedy jest wolna.")).not.toBeInTheDocument();
+  });
+});
