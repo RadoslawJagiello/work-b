@@ -1,13 +1,18 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { getBookings, getRooms, type Booking, type Room } from "@rezerwo/api-client";
-import { formatBookingRange } from "@rezerwo/date-utils";
+import { getBookings, getRooms, sampleOffices, type Booking, type Room } from "@rezerwo/api-client";
+import { formatBookingRange, formatOfficeBookingSlot } from "@rezerwo/date-utils";
 import { AppHeader, Badge, Card, Stat, Table } from "@rezerwo/ui";
+import { nextBooking } from "./next-booking";
 
 const offices = ["Warszawa", "Lizbona"];
+const officeTimeZones: Record<string, string> = Object.fromEntries(sampleOffices.map((item) => [item.name, item.timeZone]));
 
 function officeTone(office: string) { return office === "Lizbona" ? "lis" : "waw"; }
+function renderNextBooking(booking: Booking | undefined, office: string) {
+  return booking ? formatOfficeBookingSlot(booking.startsAt, booking.endsAt, officeTimeZones[office]) : <span className="muted">brak</span>;
+}
 function formatMoney(minor: number) { return `${(minor / 100).toLocaleString("pl-PL")} zł`; }
 
 export default function AdminPage() {
@@ -15,10 +20,11 @@ export default function AdminPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [office, setOffice] = useState(offices[0]);
   const [error, setError] = useState("");
+  const [loadedAt, setLoadedAt] = useState(() => Date.now());
 
   useEffect(() => {
     void Promise.all([getRooms(), getBookings()])
-      .then(([nextRooms, nextBookings]) => { setRooms(nextRooms); setBookings(nextBookings); })
+      .then(([nextRooms, nextBookings]) => { setRooms(nextRooms); setBookings(nextBookings); setLoadedAt(Date.now()); })
       .catch(() => setError("Nie udało się pobrać danych biura."));
   }, []);
 
@@ -43,12 +49,13 @@ export default function AdminPage() {
       </div>
       <div className="grid">
         <Card title="Sale biura" subtitle={`${officeRooms.length} sal`}>
-          <Table columns={["Sala", "Pojemność", "Stawka", "Wyposażenie"]} empty={officeRooms.length === 0 ? <p className="empty">Brak sal w tym biurze.</p> : undefined}>
+          <Table columns={["Sala", "Pojemność", "Stawka", "Wyposażenie", "Najbliższa rezerwacja"]} empty={officeRooms.length === 0 ? <p className="empty">Brak sal w tym biurze.</p> : undefined}>
             {officeRooms.map((room) => <tr key={room.id}>
               <td><span className="cell-room"><span className={`dot dot-${officeTone(room.office)}`} aria-hidden="true" />{room.name}</span></td>
               <td>{room.capacity} os.</td>
               <td>{formatMoney(room.hourlyRateMinor)}/h</td>
               <td>{room.equipment?.length ? <span className="chips">{room.equipment.map((item) => <Badge key={item}>{item}</Badge>)}</span> : <span className="muted">brak</span>}</td>
+              <td>{renderNextBooking(nextBooking(bookings, room.id, loadedAt), room.office)}</td>
             </tr>)}
           </Table>
         </Card>
