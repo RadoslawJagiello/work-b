@@ -161,6 +161,24 @@ public sealed class RoomsWeeklyBookingCountTests
         Assert.That(await client.GetStringAsync("/bookings?mine=true"), Does.Not.Contain(Field));
     }
 
+    [Test]
+    public async Task Rooms_list_keeps_equipment_next_to_weekly_count()
+    {
+        using var app = new ApiFactory();
+        using var client = CreateClient(app);
+        await ReplaceBookings(app, Booking(2, "2026-12-08T09:00:00Z", "2026-12-08T10:00:00Z"));
+        app.Clock.AdjustTime(DateTimeOffset.Parse("2026-12-09T12:00:00Z"));
+
+        var rooms = await client.GetFromJsonAsync<JsonElement[]>("/rooms?officeId=1");
+        var odra = rooms!.Single(r => r.GetProperty("id").GetInt32() == 2);
+
+        Assert.That(odra.GetProperty(Field).GetInt32(), Is.EqualTo(1));
+        Assert.That(
+            odra.GetProperty("equipment").Deserialize<string[]>(),
+            Is.EqualTo(new[] { "wideokonferencja", "tablica" })
+        );
+    }
+
     [TestCase("2026-03-23T04:59:59.9999999Z", 0)]
     [TestCase("2026-03-23T05:00:00Z", 1)]
     [TestCase("2026-03-23 05:00:00", 1)]
